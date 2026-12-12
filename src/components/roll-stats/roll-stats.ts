@@ -1,6 +1,7 @@
 import html from "./roll-stats.html";
 import { StatsFormFieldsDto } from "../../features/player-characters/stats-form-fields-dto";
 import { DiceRoller } from "../../lib/dice-rollers/dice-roller";
+import { StringService } from "../../lib/services/string-service";
 import { BaseNewPlayerCharacterWizardComponent } from "../base-new-player-character-wizard-component/base-new-player-character-wizard-component";
 import { PlayerCharacter } from "../../features/player-characters/player-character";
 import { PlayerCharacterCreationWizard } from "../../features/player-characters/player-character-creation-wizard/player-character-creation-wizard";
@@ -109,22 +110,22 @@ export class RollStatsComponent extends BaseNewPlayerCharacterWizardComponent {
     }
 
     public handleOnStrengthInput(event: Event) {
-        this.setStrength(this.normalizeTo0to100(this.strengthInputElement.value));
+        this.setStrength(StringService.instance.normalizeTo0to100(this.strengthInputElement.value));
         this.updateFormValue();
     }
 
     public handleOnSpeedInput(event: Event) {
-        this.setSpeed(this.normalizeTo0to100(this.speedInputElement.value));
+        this.setSpeed(StringService.instance.normalizeTo0to100(this.speedInputElement.value));
         this.updateFormValue();
     }
 
     public handleOnIntellectInput(event: Event) {
-        this.setIntellect(this.normalizeTo0to100(this.intellectInputElement.value));
+        this.setIntellect(StringService.instance.normalizeTo0to100(this.intellectInputElement.value));
         this.updateFormValue();
     }
 
     public handleOnCombatInput(event: Event) {
-        this.setCombat(this.normalizeTo0to100(this.combatInputElement.value));
+        this.setCombat(StringService.instance.normalizeTo0to100(this.combatInputElement.value));
         this.updateFormValue();
     }
 
@@ -149,17 +150,6 @@ export class RollStatsComponent extends BaseNewPlayerCharacterWizardComponent {
         this.rollSpeedStat();
         this.rollIntellectStat();
         this.rollCombatStat();
-    }
-
-    private normalizeTo0to100(raw: string): string {
-        const digitsOnly = raw.replace(/\D/g, ""); // strips letters, -, +, ., spaces, symbols
-
-        if (digitsOnly === "") return "";
-
-        const n = Number.parseInt(digitsOnly, 10);
-        const clamped = Math.min(100, Math.max(0, n));
-
-        return String(clamped);
     }
 }
 

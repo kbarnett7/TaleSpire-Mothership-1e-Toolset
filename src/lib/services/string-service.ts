@@ -22,4 +22,20 @@ export class StringService {
 
         return false;
     }
+
+    /**
+     * Normalizes free-text numeric input to a whole number between 0 and 100 (inclusive).
+     * Strips every non-digit character (letters, "-", "+", ".", spaces, symbols), then clamps the result.
+     * Returns an empty string when no digits remain.
+     */
+    public normalizeTo0to100(raw: string): string {
+        const digitsOnly = raw.replace(/\D/g, "");
+
+        if (digitsOnly === "") return "";
+
+        const n = Number.parseInt(digitsOnly, 10);
+        const clamped = Math.min(100, Math.max(0, n));
+
+        return String(clamped);
+    }
 }

@@ -1,1 +1,66 @@
-<div>ROLL SAVES</div>
+<div class="grid grid-cols-1 justify-items-center mb-3">
+    <p>2. ROLL 2D10+10 FOR EACH <b>SAVE</b></p>
+</div>
+
+<div class="grid grid-cols-3 gap-2 mt-3 mb-3 justify-items-center">
+    <div class="grid grid-cols-1 justify-items-center">
+        <input
+            id="inputSanity"
+            name="inputSanity"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="3"
+            pattern="^(100|[1-9]?[0-9])$"
+            class="w-16 h-16 block rounded-full text-center bg-white text-black text-2xl font-bold border-3 border-black mb-2 px-2 py-1 hover:bg-gray-200 transition duration-150 ease-in-out focus:outline-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+            aria-placeholder="Enter your sanity save..."
+            required
+            aria-required
+            oninput="this.handleOnSanityInput(event)"
+        />
+        <label for="inputSanity" class="text-lg font-semibold uppercase">Sanity</label>
+        <primary-button id="rollSanity" onclick="this.handleRollSanityButtonClick(event)">ROLL</primary-button>
+    </div>
+
+    <div class="grid grid-cols-1 justify-items-center">
+        <input
+            id="inputFear"
+            name="inputFear"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="3"
+            pattern="^(100|[1-9]?[0-9])$"
+            class="w-16 h-16 block rounded-full text-center bg-white text-black text-2xl font-bold border-3 border-black mb-2 px-2 py-1 hover:bg-gray-200 transition duration-150 ease-in-out focus:outline-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+            aria-placeholder="Enter your fear save..."
+            required
+            aria-required
+            oninput="this.handleOnFearInput(event)"
+        />
+        <label for="inputFear" class="text-lg font-semibold uppercase">Fear</label>
+        <primary-button id="rollFear" onclick="this.handleRollFearButtonClick(event)">ROLL</primary-button>
+    </div>
+
+    <div class="grid grid-cols-1 justify-items-center">
+        <input
+            id="inputBody"
+            name="inputBody"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="3"
+            pattern="^(100|[1-9]?[0-9])$"
+            class="w-16 h-16 block rounded-full text-center bg-white text-black text-2xl font-bold border-3 border-black mb-2 px-2 py-1 hover:bg-gray-200 transition duration-150 ease-in-out focus:outline-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+            aria-placeholder="Enter your body save..."
+            required
+            aria-required
+            oninput="this.handleOnBodyInput(event)"
+        />
+        <label for="inputBody" class="text-lg font-semibold uppercase">Body</label>
+        <primary-button id="rollBody" onclick="this.handleRollBodyButtonClick(event)">ROLL</primary-button>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 justify-items-center mb-3">
+    <primary-button id="rollAll" onclick="this.handleRollAllButtonClick(event)">ROLL ALL</primary-button>
+</div>
