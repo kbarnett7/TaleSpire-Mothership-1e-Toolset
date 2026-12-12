@@ -162,3 +162,114 @@ Central context mapping entity types to database collection names. All entity ty
 **File:** `src/lib/data-access/app-database-context.ts`
 
 When adding a new entity type, register it in `AppDatabaseContext` and add its collection name to `src/lib/data-access/database-collection-names.ts`.
+
+---
+
+## New Player Character Wizard: Hot-Swappable Step Components
+
+The `new-player-character-page` walks the user through character creation one step at a time. The page holds a single
+`<form>` with an empty `#stepDiv` and PREVIOUS/NEXT buttons. On each step it removes the old step component from
+`#stepDiv` and inserts the current step's component. Only one step component exists in the DOM at any time.
+
+### The parts
+
+| Layer | File | Role |
+|-------|------|------|
+| Generic state machine | `src/lib/wizard-state-machine/linear-wizard-state-machine.ts` | Tracks `currentIndex`; `moveNext()`/`movePrevious()` move only when the current step's `canMoveNext()`/`canMovePrevious()` allows it |
+| Generic step | `src/lib/wizard-state-machine/linear-wizard-step.ts` | `canMoveNext()`/`canMovePrevious()` (both default `true`). Knows nothing about UI |
+| PC step base | `src/features/player-characters/player-character-creation-wizard/player-character-wizard-step.ts` | `PlayerCharacterWizardStep` adds the shared `playerCharacter` and the `uiComponent` tag name |
+| Concrete steps | `src/features/player-characters/player-character-creation-wizard/*-wizard-step.ts` | Pass `title` and `uiComponent` to `super()`; override `canMoveNext()` to validate against `playerCharacter` |
+| Wizard | `src/features/player-characters/player-character-creation-wizard/player-character-creation-wizard.ts` | Lists the steps in order; `getCurrentUiComponent()`; `setXxx(...)` methods that write step data to `playerCharacter` |
+| Step component base | `src/components/base-new-player-character-wizard-component/base-new-player-character-wizard-component.ts` | Abstract `initialize(playerCharacter)` and `updatePlayer(wizard, formData)` |
+| Host page | `src/components/pages/new-player-character/new-player-character.ts` | Renders, fills and reads the current step component; handles navigation |
+
+The UI tag name lives on `PlayerCharacterWizardStep`, **not** on the generic `WizardStepBase`. This keeps
+`src/lib/wizard-state-machine/` free of UI concepts.
+
+### How the wizard knows which component to show
+
+Each concrete step names its custom-element tag in its constructor:
+
+```typescript
+export class RollStatsWizardStep extends PlayerCharacterWizardStep {
+    constructor(playerCharacter: PlayerCharacter) {
+        super(playerCharacter, "Roll Stats", "roll-stats");   // title, uiComponent tag
+    }
+}
+```
+
+`PlayerCharacterCreationWizard.getCurrentUiComponent()` casts the current step to `PlayerCharacterWizardStep` and returns
+its `uiComponent`. The step objects carry their own tag names, so the page needs no lookup table and the step list stays
+the only place that defines the steps.
+
+### How the hot-swap works (`new-player-character.ts`)
+
+`renderCurrentStep()` runs in `connectedCallback()` after the page template renders, and again after each successful move:
+
+1. `document.createElement(this.wizard.getCurrentUiComponent())` builds the step component.
+2. Sets `id` **and** `name` to `"formFields"`. The page reads the element back with `#formFields`, and the form-data key
+   is `"formFields"`.
+3. `#stepDiv.replaceChildren()` removes the old step component, then `appendChild` adds the new one.
+4. `hydrateStepElement()` casts the new element to `BaseNewPlayerCharacterWizardComponent` and calls
+   `initialize(this.playerCharacter)`, which fills the inputs from data already entered.
+5. `enableDisablePreviousButton()` sets `#previousButton.disabled = !wizard.canMovePrevious()`.
+
+**Order matters: append before you initialize.** `createElement` runs the constructor, but the step's shadow DOM stays
+empty until `connectedCallback()` calls `render(html)`, and `connectedCallback()` runs only after the element is in the
+document. If `initialize()` runs before `appendChild`, its `querySelector` calls return `null`.
+
+### How data moves between steps
+
+Both buttons are `type="submit"`, so either one fires the form's `onsubmit="this.handleFormSubmit(event)"`:
+
+1. `handleFormSubmit` calls `preventDefault()` and dispatches `UiReportableErrorClearedEvent`.
+2. **Before** any move, it saves the outgoing step's values:
+   `this.stepElement.updatePlayer(this.wizard, new FormData(form))`.
+3. `event.submitter?.id` (`"previousButton"`/`"nextButton"`) chooses `movePrevious()` or `moveNext()`.
+4. The move returns `false` when the current step's `canMoveNext()` fails. The current component then stays on screen.
+   It returns `true` on success, and `renderCurrentStep()` swaps in the new component.
+
+Values reach the `FormData` because every step component is a **form-associated custom element**. `BaseFormComponent`
+sets `static formAssociated = true` and calls `ElementInternals.setFormValue(dto.toJson())` from `updateFormValue()`.
+Each step component then reads its own JSON back with `formData.get("formFields")`, turns it into its DTO with
+`XxxFormFieldsDto.createFromJson(...)`, and calls a wizard setter, for example `wizard.setBaseStats(...)`.
+
+Values are saved on PREVIOUS as well as NEXT, so going back never loses input. The step's `canMoveNext()` checks
+`playerCharacter`, which `updatePlayer` has just written, so validation always uses the latest input.
+
+### Step component contract
+
+A step component extends `BaseNewPlayerCharacterWizardComponent` (which extends `BaseFormComponent` → `BaseComponent`) and must:
+
+- Call `super(new XxxFormFieldsDto())` in its constructor.
+- Call `this.render(html)` and then `this.updateFormValue()` in `connectedCallback()`.
+- Implement `initialize(playerCharacter)`: build a DTO from `playerCharacter` fields (`?.toString() ?? ""`) and pass it
+  to `setInitialFormValues`.
+- Implement `setInitialFormValues(dto)`: write each value to its input **and** to `getFormFieldsDto<XxxFormFieldsDto>()`,
+  then call `updateFormValue()`.
+- Implement `updatePlayer(wizard, formData)`: parse `formData.get("formFields")` into the DTO and call the matching
+  `PlayerCharacterCreationWizard` setter. Don't write to `PlayerCharacter` directly.
+- Call `updateFormValue()` after every change to the DTO (input handlers, dice rolls), so the form value stays current.
+- Make its HTML event handlers `public`. `BaseComponent` rewrites `this.` in the template to `window.componentN.`.
+- Register with `customElements.define("<tag>", ...)`, using the same tag as the step's `uiComponent`.
+
+You never import step components by hand. `src/index.ts` loads every `.ts` file under `src/` with `require.context`.
+
+**Reference implementation:** `src/components/roll-stats/roll-stats.ts` + `roll-stats.html`.
+
+### Adding a new step component
+
+1. **DTO**: create `src/features/player-characters/<name>-form-fields-dto.ts`. Extend `BaseDto`, use only string fields
+   with `""` defaults, and add a static `createFromJson()`. Model it on `stats-form-fields-dto.ts`.
+2. **Wizard setter**: add `setXxx(...)` to `PlayerCharacterCreationWizard`. It writes the step's data to `playerCharacter`.
+3. **Step class**: in `*-wizard-step.ts`, make sure the `uiComponent` passed to `super()` matches the new tag. Override
+   `canMoveNext()` with the `playerCharacter.validateXxx()` checks this step needs. If the step is new, add it to the
+   array in the `PlayerCharacterCreationWizard` constructor in the right order, and update the step-count and order tests.
+4. **Component**: create `src/components/<tag>/<tag>.ts` and `<tag>.html`, following the contract above.
+5. **Tests**: add AAA tests in `tests/pcs/player-character-creation-wizard.test.ts` for the new setter and for the step's
+   `canMoveNext()` gating. `src/components/` is outside Jest's coverage scope, so check the swap by hand with
+   `npm run serve`.
+
+**Gotcha:** if a step's `uiComponent` names a tag that has no component yet, `createElement` returns a plain
+`HTMLElement`. `initialize()` then throws on that element as soon as the user reaches the step. Build each step's
+component before the step ahead of it can pass validation.
